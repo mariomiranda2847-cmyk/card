@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Black Rabbit VIP - Final</title>
+    <style>
+        :root { --oro: #e2b04a; --fondo: #0a0a0a; --rojo: #ff4444; }
+        body { background-color: var(--fondo); color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; }
+        
+        .card { 
+            width: 100%; max-width: 350px; height: 170px; 
+            background: linear-gradient(145deg, #1a1a1a, #000); 
+            border: 2px solid var(--oro); border-radius: 15px; 
+            padding: 20px; box-sizing: border-box; text-align: center;
+            box-shadow: 0 0 15px rgba(226, 176, 74, 0.2);
+        }
+
+        .tag-vip { color: var(--oro); font-size: 0.9rem; font-weight: bold; letter-spacing: 3px; margin-bottom: 10px; }
+        .saldo-num { font-size: 3.5rem; font-weight: bold; transition: 0.3s; }
+        .saldo-bajo { color: var(--rojo) !important; text-shadow: 0 0 15px var(--rojo); }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 350px; margin-top: 20px; }
+        .btn { background: #111; border: 1px solid #333; color: white; padding: 15px 5px; border-radius: 10px; cursor: pointer; }
+        .btn b { display: block; color: var(--oro); font-size: 1.1rem; }
+
+        input { width: 100%; max-width: 350px; padding: 15px; margin-top: 20px; background: #000; border: 1px solid var(--oro); color: white; border-radius: 10px; text-align: center; font-size: 1.2rem; box-sizing: border-box; }
+        .btn-c { width: 100%; max-width: 350px; padding: 18px; margin-top: 10px; background: var(--oro); color: black; font-weight: bold; border: none; border-radius: 10px; }
+
+        .historial { 
+            width: 100%; max-width: 350px; margin-top: 30px; 
+            background: #111; border-radius: 10px; padding: 15px; 
+            box-sizing: border-box; border: 1px solid #333;
+        }
+        .historial h3 { color: var(--oro); font-size: 0.9rem; margin-top: 0; border-bottom: 1px solid #333; padding-bottom: 8px; }
+        
+        .lista-scroll { max-height: 150px; overflow-y: auto; }
+
+        .log-item { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 8px 0; border-bottom: 1px solid #1a1a1a; }
+        .ganancia { color: #28a745; font-weight: bold; }
+        .gasto { color: var(--rojo); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h2 style="letter-spacing: 4px;">BLACK RABBIT</h2>
+
+    <div class="card">
+        <div class="tag-vip">CLIENTE BLACK VIP</div>
+        <div class="saldo-num" id="display-saldo">$0</div>
+        <div id="aviso-alarma" style="font-size: 0.6rem; margin-top: 5px;"></div>
+    </div>
+
+    <div class="grid">
+        <button class="btn" onclick="operacion(18000, 'Corte')">Corte<b>$18.000</b></button>
+        <button class="btn" onclick="operacion(20000, 'Corte Premium')">C. Premium<b>$20.000</b></button>
+        <button class="btn" onclick="operacion(25000, 'Corte + Barba')">Corte + Barba<b>$25.000</b></button>
+        <button class="btn" onclick="operacion(35000, 'Corte Black')">Corte Black<b>$35.000</b></button>
+    </div>
+
+    <input type="text" id="monto-in" placeholder="Monto a cargar">
+    <button class="btn-c" onclick="cargarSaldo()">CONFIRMAR CARGA</button>
+
+    <div class="historial">
+        <h3>MOVIMIENTOS (Últimos 10)</h3>
+        <div id="lista-logs" class="lista-scroll"></div>
+    </div>
+
+    <p onclick="resetTotal()" style="color: #222; font-size: 0.6rem; margin-top: 40px; cursor: pointer;">RESETEAR SISTEMA</p>
+
+    <script>
+        const PIN = "280147";
+        let saldo = parseFloat(localStorage.getItem('br_saldo_final_v1')) || 0;
+        let logs = JSON.parse(localStorage.getItem('br_logs_final_v1')) || [];
+
+        function actualizar() {
+            const display = document.getElementById('display-saldo');
+            const aviso = document.getElementById('aviso-alarma');
+            display.innerText = "$" + saldo.toLocaleString('es-AR');
+            
+            if (saldo < 15000) { 
+                display.classList.add('saldo-bajo');
+                aviso.innerText = "⚠️ SALDO BAJO";
+                aviso.style.color = "#ff4444";
+            } else { 
+                display.classList.remove('saldo-bajo');
+                aviso.innerText = "SALDO POSITIVO";
+                aviso.style.color = "#28a745";
+            }
+
+            localStorage.setItem('br_saldo_final_v1', saldo);
+            localStorage.setItem('br_logs_final_v1', JSON.stringify(logs));
+            mostrarLogs();
+        }
+
+        function cargarSaldo() {
+            let val = document.getElementById('monto-in').value.replace(/\./g, '');
+            let num = parseFloat(val);
+            if (num > 0 && prompt("PIN DE BARBERO:") === PIN) {
+                saldo += num;
+                let ahora = new Date();
+                logs.unshift({
+                    tipo: "CARGA", 
+                    monto: num, 
+                    info: ahora.getDate() + "/" + (ahora.getMonth()+1) + " " + ahora.getHours() + ":" + ahora.getMinutes(),
+                    clase: "ganancia"
+                });
+                if (logs.length > 10) logs.pop();
+                document.getElementById('monto-in').value = "";
+                actualizar();
+            }
+        }
+
+        function operacion(costo, nombre) {
+            if (saldo >= costo) {
+                if (prompt("Cobrar " + nombre + "?\nPIN:") === PIN) {
+                    saldo -= costo;
+                    let ahora = new Date();
+                    logs.unshift({
+                        tipo: nombre, 
+                        monto: -costo, 
+                        info: ahora.getHours() + ":" + ahora.getMinutes(),
+                        clase: "gasto"
+                    });
+                    if (logs.length > 10) logs.pop();
+                    actualizar();
+                }
+            } else { alert("Saldo insuficiente"); }
+        }
+
+        function mostrarLogs() {
+            const contenedor = document.getElementById('lista-logs');
+            contenedor.innerHTML = "";
+            logs.forEach(item => {
+                contenedor.innerHTML += `
+                    <div class="log-item">
+                        <span>${item.tipo} <small style="color:#666">${item.info}</small></span>
+                        <span class="${item.clase}">${item.monto > 0 ? '+' : ''}${item.monto.toLocaleString('es-AR')}</span>
+                    </div>`;
+            });
+        }
+
+        function resetTotal() {
+            if (prompt("PIN MAESTRO:") === PIN) {
+                saldo = 0; logs = []; actualizar();
+            }
+        }
+
+        actualizar();
+    </script>
+</body>
+</html>
